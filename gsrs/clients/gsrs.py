@@ -9,7 +9,7 @@ from gsrs.exceptions import ApiResponseError
 from gsrs.responses import EditInfo, ValidationResponse, WhoAmIResponse
 
 from .http import Http
-
+import json
 
 class Gsrs(Http):
     """Client for the GSRS API.
@@ -93,19 +93,15 @@ class Gsrs(Http):
         obj: BaseModel | dict[str, Any],
     ) -> Any:
         method = "POST"
-        path = self._resource_url()
-        identifier = obj.get(str(self.id_field)) if isinstance(obj, dict) else getattr(obj, str(self.id_field), None)
-        if identifier is not None:
+        if isinstance(obj, BaseModel):
+            obj = dict(json.loads(obj.model_dump_json()))
+        identifier = str(obj.get(self.id_field, "None"))
+        if identifier != "None":
             try:
                 version = int(self._request_json("GET", self._resource_url(identifier, "version")))
-                if isinstance(obj, dict):
-                    if obj.get("version", 1) < version:
-                        obj["version"] = version
-                else:
-                    if getattr(obj, "version", 1) < version:
-                        setattr(obj, "version", version)
+                if int(obj.get("version", 1)) < version:
+                    obj["version"] = str(version)
                 method = "PUT"
-                path = self._resource_url(identifier)
             except ApiResponseError as e:
                 if e.status_code != 404:
                     raise
@@ -113,8 +109,8 @@ class Gsrs(Http):
                 pass
         saved = self._request_json(
             method,
-            str(path),
-            data=self._convert_to(obj),
+            str(self._resource_url()),
+            data=obj,
         )
         return self._cast_payload(self._convert_from(saved))
 

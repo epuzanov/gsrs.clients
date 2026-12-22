@@ -52,8 +52,8 @@ class Base(ABC):
             )
         self.logger = logger
         self.resource_type = resource_type
-        if id_field is None and callable(getattr(resource_type, "_id_field", None)):
-            id_field = resource_type._id_field()
+        if id_field is None:
+            id_field = "uuid" if resource_type is not None and issubclass(resource_type, BaseModel) and resource_type.model_fields.get("uuid") is not None else "id"
         self.id_field = id_field
         self.converter = converter
 
